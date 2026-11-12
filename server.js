@@ -8,7 +8,6 @@ app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// ПОДКЛЮЧЕНИЕ К NEON
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false }
@@ -107,6 +106,23 @@ app.post('/api/make-admin', async (req, res) => {
     res.json({ success: true, message: `Игрок ${targetUser} теперь админ` });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Ошибка сервера' });
+  }
+});
+
+// === НОВЫЙ ЭНДПОИНТ: УДАЛЕНИЕ ВСЕХ, КРОМЕ АДМИНА ===
+app.post('/api/wipe-users', async (req, res) => {
+  const { adminUser } = req.body;
+  try {
+    const adminCheck = await pool.query('SELECT role FROM users WHERE username = $1', [adminUser]);
+    if (adminCheck.rows.length === 0 || adminCheck.rows[0].role !== 'admin') {
+      return res.status(403).json({ success: false, error: 'Только админ может вайпать базу' });
+    }
+
+    // Удаляем всех, у кого роль не 'admin'
+    await pool.query("DELETE FROM users WHERE role != 'admin'");
+    res.json({ success: true, message: 'Все юзеры успешно снесены!' });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Ошибка при очистке' });
   }
 });
 
