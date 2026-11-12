@@ -14,10 +14,8 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false }
 });
 
-// Секретный пароль для входа админа
 const ADMIN_PASSWORD = "apifay"; 
 
-// Создаем таблицу с колонками роли и пароля
 pool.query(`
   CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -30,22 +28,16 @@ pool.query(`
 
 app.get('/ping', (req, res) => res.status(200).send('Pong!'));
 
-// Регистрация
 app.post('/api/register', async (req, res) => {
   const { username, password } = req.body;
   try {
     let role = 'user';
     let dbPassword = null;
-
-    // Если регистрируется админ, проверяем пароль
     if (username.toLowerCase() === 'admin') {
-      if (password !== ADMIN_PASSWORD) {
-        return res.status(403).json({ success: false, error: 'Неверный пароль для админа!' });
-      }
+      if (password !== ADMIN_PASSWORD) return res.status(403).json({ success: false, error: 'Неверный пароль для админа!' });
       role = 'admin';
       dbPassword = password;
     }
-
     const result = await pool.query(
       'INSERT INTO users (username, role, password) VALUES ($1, $2, $3) RETURNING id, username, balance, role',
       [username, role, dbPassword]
@@ -56,30 +48,19 @@ app.post('/api/register', async (req, res) => {
   }
 });
 
-// Логин
 app.post('/api/login', async (req, res) => {
   const { username, password } = req.body;
   try {
     const result = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, error: 'Пользователь не найден' });
-    }
-
+    if (result.rows.length === 0) return res.status(404).json({ success: false, error: 'Пользователь не найден' });
     const user = result.rows[0];
-
-    // Если это админ, проверяем пароль
-    if (user.role === 'admin' && user.password !== password) {
-      return res.status(403).json({ success: false, error: 'Неверный пароль!' });
-    }
-
+    if (user.role === 'admin' && user.password !== password) return res.status(403).json({ success: false, error: 'Неверный пароль!' });
     res.json({ success: true, user: { id: user.id, username: user.username, balance: user.balance, role: user.role } });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Ошибка сервера' });
   }
 });
 
-// Обновление баланса
 app.post('/api/update-balance', async (req, res) => {
   const { username, newBalance } = req.body;
   try {
@@ -90,7 +71,6 @@ app.post('/api/update-balance', async (req, res) => {
   }
 });
 
-// Перевод денег
 app.post('/api/send-money', async (req, res) => {
   const { fromUser, toUser, amount } = req.body;
   if (amount <= 0) return res.status(400).json({ success: false, error: 'Сумма > 0' });
@@ -99,17 +79,32 @@ app.post('/api/send-money', async (req, res) => {
     if (toResult.rows.length === 0) return res.status(404).json({ success: false, error: 'Игрок не найден' });
 
     const fromResult = await pool.query('SELECT * FROM users WHERE username = $1', [fromUser]);
-    const isAdmin = fromResult.rows[0]?.role === 'admin';
-
-    if (!isAdmin && fromResult.rows[0].balance < amount) {
-      return res.status(400).json({ success: false, error: 'Нет денег' });
-    }
+    if (fromResult.rows.length === 0) return res.status(404).json({ success: false, error: 'Отправитель не найден' });
+    
+    const isAdmin = fromResult.rows[0].role === 'admin';
+    if (!isAdmin && fromResult.rows[0].balance < amount) return res.status(400).json({ success: false, error: 'Недостаточно средств' });
 
     await pool.query('UPDATE users SET balance = balance - $1 WHERE username = $2', [amount, fromUser]);
     await pool.query('UPDATE users SET balance = balance + $1 WHERE username = $2', [amount, toUser]);
 
     const updated = await pool.query('SELECT balance FROM users WHERE username = $1', [fromUser]);
     res.json({ success: true, newBalance: updated.rows[0].balance });
+  } catch (err) {
+    res.status(500).json({ success: false, error: 'Ошибка сервера' });
+  }
+});
+
+app.post('/api/make-admin', async (req, res) => {
+  const { adminUser, targetUser } = req.body;
+  try {
+    const adminCheck = await pool.query('SELECT role FROM users WHERE username = $1', [adminUser]);
+    if (adminCheck.rows.length === 0 || adminCheck.rows[0].role !== 'admin') return res.status(403).json({ success: false, error: 'Доступ запрещен' });
+
+    const targetCheck = await pool.query('SELECT username FROM users WHERE username = $1', [targetUser]);
+    if (targetCheck.rows.length === 0) return res.status(404).json({ success: false, error: 'Игрок не найден' });
+
+    await pool.query("UPDATE users SET role = 'admin' WHERE username = $1", [targetUser]);
+    res.json({ success: true, message: `Игрок ${targetUser} теперь админ` });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Ошибка сервера' });
   }
