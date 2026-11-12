@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>ДЕМО СЛОТЫ | Джекпот три семёрки</title>
+    <title>ДЕМО СЛОТЫ | Админ</title>
     <style>
         * { user-select: none; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
-        body { background: linear-gradient(145deg, #0a2f1f 0%, #052010 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif; margin: 0; padding: 20px; }
+        body { background: linear-gradient(145deg, #0a2f1f 0%, #052010 100%); min-height: 100vh; display: flex; justify-content: center; align-items: center; font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; padding: 20px; }
         .slot-machine { max-width: 580px; width: 100%; background: #2c1a12; border-radius: 68px; padding: 25px 20px 35px; box-shadow: 0 25px 45px rgba(0,0,0,0.6); border-bottom: 6px solid #e3b87c; }
         h1 { text-align: center; margin: 0 0 10px 0; font-size: 2rem; background: linear-gradient(135deg, #FFD966, #FFB347); -webkit-background-clip: text; color: transparent; }
         .balance-panel { background: #1e1b13; border-radius: 80px; padding: 10px 20px; margin: 10px 0 20px; display: flex; justify-content: space-between; align-items: baseline; color: #f9e7b3; }
@@ -17,9 +17,10 @@
         .spin-btn { background: radial-gradient(circle at 30% 10%, #f3b33d, #c46f1a); border: none; width: 85%; margin: 20px auto 10px; display: block; font-size: 2rem; padding: 14px 10px; border-radius: 60px; color: white; cursor: pointer; box-shadow: 0 6px 0 #784a15; }
         .spin-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #784a15; }
         .spin-btn:disabled { opacity: 0.6; }
-        .admin-panel { background: #1a2a1faa; border-radius: 42px; padding: 12px; margin-top: 25px; display: flex; gap: 12px; justify-content: center; }
-        .admin-btn { background: #2a2418; border: none; color: #ffda99; padding: 8px 18px; border-radius: 50px; cursor: pointer; }
-        .win-message { text-align: center; color: gold; margin-top: 10px; }
+        .admin-panel { background: #1a2a1faa; border-radius: 42px; padding: 12px; margin-top: 25px; display: none; flex-direction: column; gap: 10px; border: 1px solid #dbb462; }
+        .admin-btn { background: #2a2418; border: none; color: #ffda99; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-weight: bold; }
+        .admin-input { padding: 8px; border-radius: 8px; border: none; margin-right: 5px; margin-bottom: 5px;}
+        .win-message { text-align: center; color: gold; margin-top: 10px; height: 20px;}
         .auth-screen { background: #2c1a12; padding: 30px; border-radius: 40px; text-align: center; color: white; }
         .auth-input { padding: 10px; border-radius: 10px; border: none; margin-bottom: 10px; width: 80%; }
         .auth-btn { padding: 10px 20px; background: #c46f1a; border: none; border-radius: 10px; color: white; cursor: pointer; margin: 5px; }
@@ -28,10 +29,11 @@
 </head>
 <body>
 
-<!-- ЭКРАН ВХОДА -->
+<!-- ВХОД -->
 <div id="authScreen" class="auth-screen">
-    <h2>Вход в демо-казино</h2>
+    <h2>Вход</h2>
     <input type="text" id="usernameInput" class="auth-input" placeholder="Твой никнейм">
+    <input type="password" id="passwordInput" class="auth-input" placeholder="Пароль (только для админа)">
     <div>
         <button class="auth-btn" id="loginBtn">Войти</button>
         <button class="auth-btn" id="registerBtn">Регистрация</button>
@@ -39,7 +41,7 @@
     <p id="authError" style="color: red; font-size: 0.8rem; height: 15px;"></p>
 </div>
 
-<!-- САМ СЛОТОМАТ -->
+<!-- ИГРА -->
 <div class="slot-machine" id="gameScreen" style="display: none;">
     <h1>🍒 СЛОТОМАТ 🍋</h1>
     <div class="balance-panel">
@@ -57,35 +59,48 @@
     <button class="spin-btn" id="spinBtn">▶ КРУТИТЬ ◀</button>
     <div class="win-message" id="winMessage"></div>
     
-    <!-- ПАНЕЛЬ АДМИНА -->
-    <div class="admin-panel">
-        <button class="admin-btn" id="add100">+100 ₽</button>
-        <button class="admin-btn" id="add500">+500 ₽</button>
-        <button class="admin-btn" id="setJackpot">🎰 ДЖЕКПОТ 7777</button>
-    </div>
-
-    <!-- ПАНЕЛЬ ПЕРЕВОДА ИГРОКУ -->
+    <!-- ПАНЕЛЬ ПЕРЕВОДА -->
     <div style="margin-top: 15px; padding: 10px; background: #1a2a1faa; border-radius: 20px; text-align: center; border: 1px solid #dbb462;">
         <div style="color: #ffda99; font-size: 0.9rem; margin-bottom: 8px;">ПЕРЕВОД ИГРОКУ</div>
-        <input type="text" id="toPlayerInput" placeholder="Ник получателя" style="padding: 5px; border-radius: 5px; border: none; margin-right: 5px; width: 40%;">
-        <input type="number" id="sendAmountInput" placeholder="Сумма" style="padding: 5px; border-radius: 5px; border: none; width: 25%;">
-        <button id="sendBtn" class="admin-btn" style="margin-top: 5px;">Отправить</button>
+        <input type="text" id="toPlayerInput" placeholder="Ник" class="admin-input" style="width: 40%;">
+        <input type="number" id="sendAmountInput" placeholder="Сумма" class="admin-input" style="width: 25%;">
+        <button id="sendBtn" class="admin-btn">Отправить</button>
+    </div>
+
+    <!-- АДМИН-ПАНЕЛЬ (Скрыта паролем) -->
+    <div class="admin-panel" id="adminPanel" style="display: none;">
+        <div style="color: #ffda99; text-align: center; font-weight: bold;">👑 ПАНЕЛЬ БОГА 👑</div>
+        
+        <!-- Поле ввода пароля для панели -->
+        <div id="adminAuthDiv" style="text-align: center; margin-bottom: 10px;">
+            <input type="password" id="panelPasswordInput" class="admin-input" placeholder="Пароль панели" style="width: 60%;">
+            <button class="admin-btn" id="unlockPanelBtn">Открыть</button>
+        </div>
+
+        <!-- Сами кнопки, скрытые изначально -->
+        <div id="adminControls" style="display: none; flex-direction: column; gap: 10px;">
+            <div style="display: flex; justify-content: center; gap: 10px;">
+                <button class="admin-btn" id="add100">+100 Себе</button>
+                <button class="admin-btn" id="add7777">+7777 Себе</button>
+            </div>
+            
+            <div style="text-align: center; margin-top: 10px;">
+                <input type="text" id="adminTargetUser" placeholder="Ник игрока" class="admin-input" style="width: 50%;">
+                <input type="number" id="adminTargetAmount" placeholder="Сумма" class="admin-input" style="width: 30%;">
+                <button class="admin-btn" id="giveMoneyToPlayer" style="margin-top: 5px;">Выдать деньги</button>
+            </div>
+        </div>
     </div>
 </div>
 
 <script>
-    // --- ЛОГИКА АВТОРИЗАЦИИ ---
     let currentUser = null;
+    let isAdmin = false;
     let balance = 0;
     const BASE_BET = 50;
     const SYMBOLS = ['🍒', '🍋', '💎', '7️⃣'];
     const PAYOUTS = { '🍒🍒🍒': 2, '🍋🍋🍋': 3, '💎💎💎': 5, '7️⃣7️⃣7️⃣': 25 };
     let isSpinning = false;
-
-    const authScreen = document.getElementById('authScreen');
-    const gameScreen = document.getElementById('gameScreen');
-    const authError = document.getElementById('authError');
-    const usernameInput = document.getElementById('usernameInput');
 
     async function apiCall(endpoint, data) {
         const res = await fetch(endpoint, {
@@ -97,42 +112,49 @@
     }
 
     document.getElementById('registerBtn').onclick = async () => {
-        const name = usernameInput.value.trim();
-        if (!name) return authError.innerText = "Введите ник";
-        const data = await apiCall('/api/register', { username: name });
+        const name = document.getElementById('usernameInput').value.trim();
+        const pass = document.getElementById('passwordInput').value;
+        if (!name) return document.getElementById('authError').innerText = "Введите ник";
+        
+        const data = await apiCall('/api/register', { username: name, password: pass });
         if (data.success) {
             currentUser = data.user.username;
             balance = data.user.balance;
+            isAdmin = (data.user.role === 'admin');
             startGame();
         } else {
-            authError.innerText = data.error;
+            document.getElementById('authError').innerText = data.error;
         }
     };
 
     document.getElementById('loginBtn').onclick = async () => {
-        const name = usernameInput.value.trim();
-        if (!name) return authError.innerText = "Введите ник";
-        const data = await apiCall('/api/login', { username: name });
+        const name = document.getElementById('usernameInput').value.trim();
+        const pass = document.getElementById('passwordInput').value;
+        if (!name) return document.getElementById('authError').innerText = "Введите ник";
+        
+        const data = await apiCall('/api/login', { username: name, password: pass });
         if (data.success) {
             currentUser = data.user.username;
             balance = data.user.balance;
+            isAdmin = (data.user.role === 'admin');
             startGame();
         } else {
-            authError.innerText = data.error;
+            document.getElementById('authError').innerText = data.error;
         }
     };
 
     function startGame() {
-        authScreen.style.display = 'none';
-        gameScreen.style.display = 'block';
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('gameScreen').style.display = 'block';
+        
+        if (isAdmin) {
+            document.getElementById('adminPanel').style.display = 'flex'; // Показываем саму панель (но внутри кнопки скрыты)
+        }
         updateBalanceUI();
     }
 
-    // --- ЛОГИКА ИГРЫ ---
     async function saveBalance() {
-        if (currentUser) {
-            await apiCall('/api/update-balance', { username: currentUser, newBalance: Math.floor(balance) });
-        }
+        if (currentUser) await apiCall('/api/update-balance', { username: currentUser, newBalance: Math.floor(balance) });
     }
 
     function updateBalanceUI() {
@@ -153,7 +175,7 @@
         isSpinning = true;
         balance -= BASE_BET;
         updateBalanceUI();
-        await saveBalance(); // Сохраняем списание
+        await saveBalance();
 
         const results = [
             SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
@@ -179,29 +201,20 @@
 
         document.getElementById('winMessage').innerText = winMsg;
         updateBalanceUI();
-        await saveBalance(); // Сохраняем выигрыш
+        await saveBalance();
         isSpinning = false;
         updateBalanceUI();
     };
 
-    // Админ-кнопки
-    document.getElementById('add100').onclick = async () => { balance += 100; updateBalanceUI(); await saveBalance(); };
-    document.getElementById('add500').onclick = async () => { balance += 500; updateBalanceUI(); await saveBalance(); };
-    document.getElementById('setJackpot').onclick = async () => { balance += 7777; updateBalanceUI(); await saveBalance(); };
-
-    // Логика перевода
+    // Перевод игроку
     document.getElementById('sendBtn').onclick = async () => {
         const toUser = document.getElementById('toPlayerInput').value.trim();
         const amount = parseInt(document.getElementById('sendAmountInput').value);
 
         if (!toUser || !amount) return alert("Заполни все поля!");
-        if (amount > balance) return alert("У тебя нет столько денег!");
+        if (!isAdmin && amount > balance) return alert("У тебя нет столько денег!");
 
-        const res = await apiCall('/api/send-money', { 
-            fromUser: currentUser, 
-            toUser: toUser, 
-            amount: amount 
-        });
+        const res = await apiCall('/api/send-money', { fromUser: currentUser, toUser, amount });
 
         if (res.success) {
             balance = res.newBalance;
@@ -212,6 +225,39 @@
         } else {
             alert("Ошибка: " + res.error);
         }
+    };
+
+    // --- АДМИН-ФУНКЦИИ ---
+    
+    // Разблокировка панели
+    document.getElementById('unlockPanelBtn').onclick = () => {
+        const pass = document.getElementById('panelPasswordInput').value;
+        if (pass === 'apifay') {
+            document.getElementById('adminAuthDiv').style.display = 'none';
+            document.getElementById('adminControls').style.display = 'flex';
+        } else {
+            alert("Неверный пароль, холоп!");
+        }
+    };
+
+    document.getElementById('add100').onclick = async () => { balance += 100; updateBalanceUI(); await saveBalance(); };
+    document.getElementById('add7777').onclick = async () => { balance += 7777; updateBalanceUI(); await saveBalance(); };
+
+    document.getElementById('giveMoneyToPlayer').onclick = async () => {
+        const targetUser = document.getElementById('adminTargetUser').value.trim();
+        const amount = parseInt(document.getElementById('adminTargetAmount').value);
+        
+        if (!targetUser || !amount) return alert("Введи ник и сумму!");
+        
+        const res = await apiCall('/api/send-money', { fromUser: currentUser, toUser: targetUser, amount: amount });
+        
+        if (res.success) {
+             alert(`Выдано ${amount} ₽ игроку ${targetUser}`);
+        } else {
+             alert("Ошибка: " + res.error);
+        }
+        document.getElementById('adminTargetUser').value = '';
+        document.getElementById('adminTargetAmount').value = '';
     };
 </script>
 </body>
