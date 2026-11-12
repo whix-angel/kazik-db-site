@@ -14,9 +14,16 @@
         .reels { background: #0f0c07; border-radius: 32px; padding: 20px 15px; margin: 15px 0; box-shadow: inset 0 0 0 3px #f3d382; }
         .reels-container { display: flex; justify-content: center; gap: 15px; }
         .reel { width: 100px; height: 120px; background: #fffaf0; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 5rem; box-shadow: inset 0 0 0 3px #e7cfa1, 0 8px 0 #7a5c3a; }
-        .spin-btn { background: radial-gradient(circle at 30% 10%, #f3b33d, #c46f1a); border: none; width: 85%; margin: 20px auto 10px; display: block; font-size: 2rem; padding: 14px 10px; border-radius: 60px; color: white; cursor: pointer; box-shadow: 0 6px 0 #784a15; }
+        
+        /* Стили для выбора ставки */
+        .bet-panel { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
+        .bet-btn { background: #1e1b13; border: 1px solid #dbb462; color: #f9e7b3; padding: 5px 15px; border-radius: 20px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .bet-btn.active { background: #c46f1a; color: white; border-color: #ffd966; }
+
+        .spin-btn { background: radial-gradient(circle at 30% 10%, #f3b33d, #c46f1a); border: none; width: 85%; margin: 10px auto 10px; display: block; font-size: 2rem; padding: 14px 10px; border-radius: 60px; color: white; cursor: pointer; box-shadow: 0 6px 0 #784a15; }
         .spin-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #784a15; }
         .spin-btn:disabled { opacity: 0.6; }
+        
         .admin-panel { background: #1a2a1faa; border-radius: 42px; padding: 12px; margin-top: 25px; display: none; flex-direction: column; gap: 10px; border: 1px solid #dbb462; }
         .admin-btn { background: #2a2418; border: none; color: #ffda99; padding: 8px 18px; border-radius: 50px; cursor: pointer; font-weight: bold; }
         .admin-input { padding: 8px; border-radius: 8px; border: none; margin-right: 5px; margin-bottom: 5px;}
@@ -49,6 +56,15 @@
         <span class="balance-value" id="balance">0</span>
         <span>₽</span>
     </div>
+
+    <!-- ВЫБОР СТАВКИ -->
+    <div class="bet-panel">
+        <button class="bet-btn active" data-bet="50">50₽</button>
+        <button class="bet-btn" data-bet="100">100₽</button>
+        <button class="bet-btn" data-bet="500">500₽</button>
+        <button class="bet-btn" data-bet="1000">1000₽</button>
+    </div>
+
     <div class="reels">
         <div class="reels-container">
             <div class="reel" id="reel1">🍒</div>
@@ -67,17 +83,15 @@
         <button id="sendBtn" class="admin-btn">Отправить</button>
     </div>
 
-    <!-- АДМИН-ПАНЕЛЬ (Скрыта паролем) -->
+    <!-- АДМИН-ПАНЕЛЬ -->
     <div class="admin-panel" id="adminPanel" style="display: none;">
         <div style="color: #ffda99; text-align: center; font-weight: bold;">👑 ПАНЕЛЬ БОГА 👑</div>
         
-        <!-- Поле ввода пароля для панели -->
         <div id="adminAuthDiv" style="text-align: center; margin-bottom: 10px;">
             <input type="password" id="panelPasswordInput" class="admin-input" placeholder="Пароль панели" style="width: 60%;">
             <button class="admin-btn" id="unlockPanelBtn">Открыть</button>
         </div>
 
-        <!-- Сами кнопки, скрытые изначально -->
         <div id="adminControls" style="display: none; flex-direction: column; gap: 10px;">
             <div style="display: flex; justify-content: center; gap: 10px;">
                 <button class="admin-btn" id="add100">+100 Себе</button>
@@ -89,6 +103,11 @@
                 <input type="number" id="adminTargetAmount" placeholder="Сумма" class="admin-input" style="width: 30%;">
                 <button class="admin-btn" id="giveMoneyToPlayer" style="margin-top: 5px;">Выдать деньги</button>
             </div>
+
+            <div style="text-align: center; margin-top: 15px; border-top: 1px solid #dbb462; padding-top: 10px;">
+                <input type="text" id="adminMakeUser" placeholder="Ник для выдачи админки" class="admin-input" style="width: 60%;">
+                <button class="admin-btn" id="makeAdminBtn" style="margin-top: 5px;">Сделать админом</button>
+            </div>
         </div>
     </div>
 </div>
@@ -97,7 +116,7 @@
     let currentUser = null;
     let isAdmin = false;
     let balance = 0;
-    const BASE_BET = 50;
+    let currentBet = 50; // Текущая ставка по умолчанию
     const SYMBOLS = ['🍒', '🍋', '💎', '7️⃣'];
     const PAYOUTS = { '🍒🍒🍒': 2, '🍋🍋🍋': 3, '💎💎💎': 5, '7️⃣7️⃣7️⃣': 25 };
     let isSpinning = false;
@@ -146,9 +165,8 @@
     function startGame() {
         document.getElementById('authScreen').style.display = 'none';
         document.getElementById('gameScreen').style.display = 'block';
-        
         if (isAdmin) {
-            document.getElementById('adminPanel').style.display = 'flex'; // Показываем саму панель (но внутри кнопки скрыты)
+            document.getElementById('adminPanel').style.display = 'flex';
         }
         updateBalanceUI();
     }
@@ -159,8 +177,19 @@
 
     function updateBalanceUI() {
         document.getElementById('balance').innerText = Math.floor(balance);
-        document.getElementById('spinBtn').disabled = balance < BASE_BET || isSpinning;
+        document.getElementById('spinBtn').disabled = balance < currentBet || isSpinning;
     }
+
+    // ЛОГИКА ВЫБОРА СТАВКИ
+    document.querySelectorAll('.bet-btn').forEach(btn => {
+        btn.onclick = () => {
+            if (isSpinning) return; // Нельзя менять ставку во время игры
+            document.querySelectorAll('.bet-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentBet = parseInt(btn.getAttribute('data-bet'));
+            updateBalanceUI();
+        };
+    });
 
     async function animateReel(element, finalSymbol, duration = 250) {
         for (let i = 0; i < 12; i++) {
@@ -171,9 +200,9 @@
     }
 
     document.getElementById('spinBtn').onclick = async () => {
-        if (isSpinning || balance < BASE_BET) return;
+        if (isSpinning || balance < currentBet) return;
         isSpinning = true;
-        balance -= BASE_BET;
+        balance -= currentBet; // Списываем текущую ставку
         updateBalanceUI();
         await saveBalance();
 
@@ -192,11 +221,11 @@
         let winMsg = "";
 
         if (winMultiplier > 0) {
-            let winAmount = BASE_BET * winMultiplier;
+            let winAmount = currentBet * winMultiplier; // Начисляем с учетом текущей ставки
             balance += winAmount;
             winMsg = `✨ ПОБЕДА! +${winAmount} ₽`;
         } else {
-            winMsg = `😞 ПРОИГРЫШ | -${BASE_BET} ₽`;
+            winMsg = `😞 ПРОИГРЫШ | -${currentBet} ₽`;
         }
 
         document.getElementById('winMessage').innerText = winMsg;
@@ -206,7 +235,6 @@
         updateBalanceUI();
     };
 
-    // Перевод игроку
     document.getElementById('sendBtn').onclick = async () => {
         const toUser = document.getElementById('toPlayerInput').value.trim();
         const amount = parseInt(document.getElementById('sendAmountInput').value);
@@ -227,9 +255,7 @@
         }
     };
 
-    // --- АДМИН-ФУНКЦИИ ---
-    
-    // Разблокировка панели
+    // Разблокировка админ-панели
     document.getElementById('unlockPanelBtn').onclick = () => {
         const pass = document.getElementById('panelPasswordInput').value;
         if (pass === 'apifay') {
@@ -243,6 +269,7 @@
     document.getElementById('add100').onclick = async () => { balance += 100; updateBalanceUI(); await saveBalance(); };
     document.getElementById('add7777').onclick = async () => { balance += 7777; updateBalanceUI(); await saveBalance(); };
 
+    // Выдача денег
     document.getElementById('giveMoneyToPlayer').onclick = async () => {
         const targetUser = document.getElementById('adminTargetUser').value.trim();
         const amount = parseInt(document.getElementById('adminTargetAmount').value);
@@ -258,6 +285,21 @@
         }
         document.getElementById('adminTargetUser').value = '';
         document.getElementById('adminTargetAmount').value = '';
+    };
+
+    // Выдача админки
+    document.getElementById('makeAdminBtn').onclick = async () => {
+        const targetUser = document.getElementById('adminMakeUser').value.trim();
+        if (!targetUser) return alert("Введи ник!");
+
+        const res = await apiCall('/api/make-admin', { adminUser: currentUser, targetUser: targetUser });
+        
+        if (res.success) {
+            alert(res.message);
+            document.getElementById('adminMakeUser').value = '';
+        } else {
+            alert("Ошибка: " + res.error);
+        }
     };
 </script>
 </body>
