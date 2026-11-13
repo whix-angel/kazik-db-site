@@ -34,7 +34,7 @@ app.post('/api/register', async (req, res) => {
     let role = 'user';
     let dbPassword = null;
     if (username.toLowerCase() === 'admin') {
-      if (password !== ADMIN_PASSWORD) return res.status(403).json({ success: false, error: 'Неверный пароль для админа!' });
+      if (password !== ADMIN_PASSWORD) return res.status(403).json({ success: false, error: 'Неверный пароль для главного админа!' });
       role = 'admin';
       dbPassword = password;
     }
@@ -54,7 +54,10 @@ app.post('/api/login', async (req, res) => {
     const result = await pool.query('SELECT * FROM users WHERE username = $1', [username]);
     if (result.rows.length === 0) return res.status(404).json({ success: false, error: 'Пользователь не найден' });
     const user = result.rows[0];
-    if (user.role === 'admin' && user.password !== password) return res.status(403).json({ success: false, error: 'Неверный пароль!' });
+    // Если это админ и у него есть пароль в базе, проверяем его
+    if (user.role === 'admin' && user.password !== null && user.password !== password) {
+        return res.status(403).json({ success: false, error: 'Неверный пароль!' });
+    }
     res.json({ success: true, user: { id: user.id, username: user.username, balance: user.balance, role: user.role, win_chance: user.win_chance } });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Ошибка сервера' });
@@ -91,16 +94,19 @@ app.post('/api/send-money', async (req, res) => {
   }
 });
 
+// === ОБНОВЛЕННАЯ ВЫДАЧА АДМИНКИ С ПАРОЛЕМ ===
 app.post('/api/make-admin', async (req, res) => {
-  const { adminUser, targetUser } = req.body;
+  const { adminUser, targetUser, newPassword } = req.body;
   try {
     const adminCheck = await pool.query('SELECT role FROM users WHERE username = $1', [adminUser]);
     if (adminCheck.rows.length === 0 || adminCheck.rows[0].role !== 'admin') return res.status(403).json({ success: false, error: 'Доступ запрещен' });
+
     const targetCheck = await pool.query('SELECT username FROM users WHERE username = $1', [targetUser]);
     if (targetCheck.rows.length === 0) return res.status(404).json({ success: false, error: 'Игрок не найден' });
 
-    await pool.query("UPDATE users SET role = 'admin' WHERE username = $1", [targetUser]);
-    res.json({ success: true, message: `Игрок ${targetUser} теперь админ` });
+    // Меняем роль и ставим пароль на панель
+    await pool.query("UPDATE users SET role = 'admin', password = $1 WHERE username = $2", [newPassword, targetUser]);
+    res.json({ success: true, message: `Игрок ${targetUser} теперь админ. Пароль панели: ${newPassword}` });
   } catch (err) {
     res.status(500).json({ success: false, error: 'Ошибка сервера' });
   }
@@ -121,14 +127,12 @@ app.post('/api/set-chance', async (req, res) => {
   }
 });
 
-// === НОВЫЙ ЭНДПОИНТ: МАССОВОЕ ИЗМЕНЕНИЕ ШАНСОВ ===
 app.post('/api/set-all-chance', async (req, res) => {
   const { adminUser, chance } = req.body;
   try {
     const adminCheck = await pool.query('SELECT role FROM users WHERE username = $1', [adminUser]);
     if (adminCheck.rows.length === 0 || adminCheck.rows[0].role !== 'admin') return res.status(403).json({ success: false, error: 'Доступ запрещен' });
 
-    // Обновляем шансы только у обычных юзеров (role = 'user')
     await pool.query("UPDATE users SET win_chance = $1 WHERE role != 'admin'", [chance]);
     res.json({ success: true, message: `Шанс победы для ВСЕХ игроков установлен на ${chance}%` });
   } catch (err) {
