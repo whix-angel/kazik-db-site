@@ -374,4 +374,9 @@
     document.getElementById('wipeDbBtn').onclick = async () => {
         if (!confirm("Ты уверен, что хочешь снести ВСЕХ пользователей, кроме админов?")) return;
         const res = await apiCall('/api/wipe-users', { adminUser: currentUser });
-        if (re
+                if (res.success) alert(res.message);
+        else alert("Ошибка: " + res.error);
+    };
+</script>
+</body>
+</html>
