@@ -32,16 +32,20 @@
         .auth-input { padding: 10px; border-radius: 10px; border: none; margin-bottom: 10px; width: 80%; }
         .auth-btn { padding: 10px 20px; background: #c46f1a; border: none; border-radius: 10px; color: white; cursor: pointer; margin: 5px; }
         .danger-btn { background: #8b0000; color: white; border: 2px solid #ff4444; }
+        
+        input[type=range] { -webkit-appearance: none; width: 80%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: #ffd966; cursor: pointer; margin-top: -8px; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #5c3a21; border-radius: 2px; }
+
         @media (max-width: 450px) { .reel { width: 75px; height: 95px; font-size: 3.8rem; } .balance-value { font-size: 1.5rem; } }
     </style>
 </head>
 <body>
 
-<!-- ВХОД -->
 <div id="authScreen" class="auth-screen">
     <h2>Вход</h2>
     <input type="text" id="usernameInput" class="auth-input" placeholder="Твой никнейм">
-    <input type="password" id="passwordInput" class="auth-input" placeholder="Пароль (только для админа)">
+    <input type="password" id="passwordInput" class="auth-input" placeholder="Пароль (для админа)">
     <div>
         <button class="auth-btn" id="loginBtn">Войти</button>
         <button class="auth-btn" id="registerBtn">Регистрация</button>
@@ -49,7 +53,6 @@
     <p id="authError" style="color: red; font-size: 0.8rem; height: 15px;"></p>
 </div>
 
-<!-- ИГРА -->
 <div class="slot-machine" id="gameScreen" style="display: none;">
     <h1>🍒 СЛОТОМАТ 🍋</h1>
     <div class="balance-panel">
@@ -82,7 +85,6 @@
         <button id="sendBtn" class="admin-btn">Отправить</button>
     </div>
 
-    <!-- АДМИН-ПАНЕЛЬ -->
     <div class="admin-panel" id="adminPanel" style="display: none;">
         <div style="color: #ffda99; text-align: center; font-weight: bold;">👑 ПАНЕЛЬ БОГА 👑</div>
         
@@ -103,23 +105,31 @@
                 <button class="admin-btn" id="giveMoneyToPlayer" style="margin-top: 5px;">Выдать деньги</button>
             </div>
 
+            <!-- ВЫДАЧА АДМИНКИ С ПАРОЛЕМ -->
             <div style="text-align: center; margin-top: 15px; border-top: 1px solid #dbb462; padding-top: 10px;">
-                <input type="text" id="adminMakeUser" placeholder="Ник для выдачи админки" class="admin-input" style="width: 60%;">
+                <div style="color: #ffda99; margin-bottom: 5px;">ВЫДАТЬ АДМИНКУ</div>
+                <input type="text" id="adminMakeUser" placeholder="Ник игрока" class="admin-input" style="width: 40%;">
+                <input type="text" id="adminNewPass" placeholder="Пароль для панели" class="admin-input" style="width: 40%;">
                 <button class="admin-btn" id="makeAdminBtn" style="margin-top: 5px;">Сделать админом</button>
             </div>
 
-            <!-- ПОДКРУТКА ШАНСОВ -->
+            <!-- ПОДКРУТКА ШАНСОВ СО СЛАЙДЕРОМ -->
             <div style="text-align: center; margin-top: 15px; border-top: 1px solid #dbb462; padding-top: 10px;">
                 <div style="color: #ffda99; margin-bottom: 5px;">ПОДКРУТИТЬ ШАНСЫ</div>
-                <input type="text" id="chanceTargetUser" placeholder="Ник" class="admin-input" style="width: 40%;">
-                <input type="number" id="chanceValue" placeholder="Шанс %" class="admin-input" style="width: 25%;" min="0" max="100">
-                <button class="admin-btn" id="setChanceBtn" style="margin-top: 5px;">Применить</button>
+                <input type="text" id="chanceTargetUser" placeholder="Ник игрока" class="admin-input" style="width: 60%; margin-bottom: 10px;">
+                
+                <div>
+                    <span style="color: white; font-size: 0.9rem;">Шанс победы: </span>
+                    <span id="chanceDisplay" style="color: #ffd966; font-weight: bold;">15%</span>
+                </div>
+                <input type="range" id="chanceSlider" min="0" max="100" value="15" oninput="document.getElementById('chanceDisplay').innerText = this.value + '%'">
+                
+                <button class="admin-btn" id="setChanceBtn" style="margin-top: 10px;">Применить для игрока</button>
             </div>
 
-            <!-- МАССОВОЕ УПРАВЛЕНИЕ -->
-            <div style="text-align: center; margin-top: 10px;">
-                <button class="admin-btn" id="allWinBtn" style="background: #006400; color: white;">ВСЕМ 100% ВЫИГРЫШ</button>
-                <button class="admin-btn" id="allLoseBtn" style="background: #4a0000; color: white;">ВСЕМ 0% ВЫИГРЫШ</button>
+            <div style="text-align: center; margin-top: 10px; display: flex; gap: 10px; justify-content: center;">
+                <button class="admin-btn" id="applyAllBtn" style="background: #8b6508; color: white; flex: 1;">Применить для всех</button>
+                <button class="admin-btn" id="resetAllBtn" style="background: #4a0000; color: white; flex: 1;">Отменить для всех (15%)</button>
             </div>
 
             <div style="text-align: center; margin-top: 15px; border-top: 1px solid #dbb462; padding-top: 10px;">
@@ -288,6 +298,7 @@
 
     document.getElementById('unlockPanelBtn').onclick = () => {
         const pass = document.getElementById('panelPasswordInput').value;
+        // Пароль для разблокировки панели Бога
         if (pass === 'apifay') {
             document.getElementById('adminAuthDiv').style.display = 'none';
             document.getElementById('adminControls').style.display = 'flex';
@@ -308,52 +319,59 @@
         document.getElementById('adminTargetAmount').value = '';
     };
 
+    // Выдача админки с новым паролем
     document.getElementById('makeAdminBtn').onclick = async () => {
         const targetUser = document.getElementById('adminMakeUser').value.trim();
-        if (!targetUser) return alert("Введи ник!");
-        const res = await apiCall('/api/make-admin', { adminUser: currentUser, targetUser: targetUser });
+        const newPass = document.getElementById('adminNewPass').value.trim();
+        
+        if (!targetUser || !newPass) return alert("Введи ник и пароль для админки!");
+        
+        const res = await apiCall('/api/make-admin', { 
+            adminUser: currentUser, 
+            targetUser: targetUser, 
+            newPassword: newPass 
+        });
+        
         if (res.success) {
             alert(res.message);
             document.getElementById('adminMakeUser').value = '';
+            document.getElementById('adminNewPass').value = '';
         } else alert("Ошибка: " + res.error);
     };
 
     document.getElementById('setChanceBtn').onclick = async () => {
         const targetUser = document.getElementById('chanceTargetUser').value.trim();
-        const chance = parseInt(document.getElementById('chanceValue').value);
-        if (!targetUser || isNaN(chance)) return alert("Введи ник и шанс!");
-        if (chance < 0 || chance > 100) return alert("Шанс должен быть от 0 до 100!");
-
+        const chance = parseInt(document.getElementById('chanceSlider').value);
+        if (!targetUser) return alert("Введи ник!");
+        
         const res = await apiCall('/api/set-chance', { adminUser: currentUser, targetUser: targetUser, chance: chance });
         if (res.success) {
             alert(res.message);
             document.getElementById('chanceTargetUser').value = '';
-            document.getElementById('chanceValue').value = '';
             if (targetUser === currentUser) currentWinChance = chance;
         } else alert("Ошибка: " + res.error);
     };
 
-    // КНОПКИ МАССОВОГО УПРАВЛЕНИЯ
-    document.getElementById('allWinBtn').onclick = async () => {
-        if (!confirm("Сделать 100% выигрыш для ВСЕХ игроков?")) return;
-        const res = await apiCall('/api/set-all-chance', { adminUser: currentUser, chance: 100 });
+    document.getElementById('applyAllBtn').onclick = async () => {
+        const chance = parseInt(document.getElementById('chanceSlider').value);
+        if (!confirm(`Применить шанс ${chance}% для ВСЕХ игроков?`)) return;
+        const res = await apiCall('/api/set-all-chance', { adminUser: currentUser, chance: chance });
         if (res.success) alert(res.message);
         else alert("Ошибка: " + res.error);
     };
 
-    document.getElementById('allLoseBtn').onclick = async () => {
-        if (!confirm("Сделать 0% выигрыш для ВСЕХ игроков (кроме админов)?")) return;
-        const res = await apiCall('/api/set-all-chance', { adminUser: currentUser, chance: 0 });
-        if (res.success) alert(res.message);
+    document.getElementById('resetAllBtn').onclick = async () => {
+        if (!confirm("Сбросить шанс для ВСЕХ игроков на стандартные 15%?")) return;
+        const res = await apiCall('/api/set-all-chance', { adminUser: currentUser, chance: 15 });
+        if (res.success) {
+            alert(res.message);
+            document.getElementById('chanceSlider').value = 15;
+            document.getElementById('chanceDisplay').innerText = '15%';
+        }
         else alert("Ошибка: " + res.error);
     };
 
     document.getElementById('wipeDbBtn').onclick = async () => {
         if (!confirm("Ты уверен, что хочешь снести ВСЕХ пользователей, кроме админов?")) return;
         const res = await apiCall('/api/wipe-users', { adminUser: currentUser });
-        if (res.success) alert(res.message);
-        else alert("Ошибка: " + res.error);
-    };
-</script>
-</body>
-</html>
+        if (re
