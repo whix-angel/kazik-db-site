@@ -11,7 +11,7 @@
         h1 { text-align: center; margin: 0 0 10px 0; font-size: 2rem; background: linear-gradient(135deg, #FFD966, #FFB347); -webkit-background-clip: text; color: transparent; }
         .balance-panel { background: #1e1b13; border-radius: 80px; padding: 10px 20px; margin: 10px 0 20px; display: flex; justify-content: space-between; align-items: baseline; color: #f9e7b3; }
         .balance-value { font-size: 2rem; font-family: monospace; color: #ffd966; }
-        .reels { background: #0f0c07; border-radius: 32px; padding: 20px 15px; margin: 15px 0; box-shadow: inset 0 0 0 3px #f3d382; }
+        .reels { background: #0f0c07; border-radius: 32px; padding: 20px 15px; margin: 15px 0; box-shadow: inset 0 0 0 3px #f3d382; position: relative; }
         .reels-container { display: flex; justify-content: center; gap: 15px; }
         .reel { width: 100px; height: 120px; background: #fffaf0; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 5rem; box-shadow: inset 0 0 0 3px #e7cfa1, 0 8px 0 #7a5c3a; }
         
@@ -37,6 +37,55 @@
         input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%; background: #ffd966; cursor: pointer; margin-top: -8px; }
         input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #5c3a21; border-radius: 2px; }
 
+        /* ===== АНИМАЦИИ (дизайн не тронут) ===== */
+        @keyframes balancePop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.25); }
+            100% { transform: scale(1); }
+        }
+        .bal-pop { animation: balancePop 0.4s ease-out; }
+
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 0 rgba(255, 217, 102, 0); }
+            50% { box-shadow: 0 0 18px rgba(255, 217, 102, 0.85); }
+        }
+        .bonus-btn.ready { animation: glowPulse 1.6s ease-in-out infinite; }
+        .bonus-btn:disabled { opacity: 0.55; cursor: default; }
+
+        @keyframes spinPulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(0.97); }
+        }
+        .spin-btn.spinning { animation: spinPulse 0.7s ease-in-out infinite; }
+
+        .reel-spinning { filter: blur(1.5px); }
+
+        @keyframes reelWin {
+            0%, 100% { box-shadow: inset 0 0 0 3px #e7cfa1, 0 8px 0 #7a5c3a; }
+            50% { box-shadow: inset 0 0 0 3px #ffd966, 0 8px 0 #7a5c3a, 0 0 25px rgba(255, 217, 102, 0.9); }
+        }
+        .reel-win { animation: reelWin 0.5s ease-in-out 3; }
+
+        @keyframes floatUp {
+            0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+            20% { opacity: 1; }
+            100% { opacity: 0; transform: translate(-50%, -80px) scale(1.3); }
+        }
+        .float-win {
+            position: absolute; left: 50%; top: 10px;
+            color: #ffd966; font-weight: bold; font-size: 1.6rem;
+            text-shadow: 0 0 12px rgba(255, 217, 102, 0.9);
+            animation: floatUp 1.4s ease-out forwards;
+            pointer-events: none; z-index: 5;
+        }
+
+        @keyframes msgPop {
+            0% { transform: scale(0.6); opacity: 0; }
+            60% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .msg-pop { animation: msgPop 0.35s ease-out; }
+
         @media (max-width: 450px) { .reel { width: 75px; height: 95px; font-size: 3.8rem; } .balance-value { font-size: 1.5rem; } }
     </style>
 </head>
@@ -59,6 +108,10 @@
         <span>💰 БАЛАНС</span>
         <span class="balance-value" id="balance">0</span>
         <span>₽</span>
+    </div>
+
+    <div style="text-align: center; margin-bottom: 10px;">
+        <button class="admin-btn bonus-btn" id="dailyBonusBtn">🎁 Ежедневный бонус</button>
     </div>
 
     <div class="bet-panel">
@@ -115,7 +168,7 @@
 
             <!-- ПОДКРУТКА ШАНСОВ СО СЛАЙДЕРОМ -->
             <div style="text-align: center; margin-top: 15px; border-top: 1px solid #dbb462; padding-top: 10px;">
-                <div style="color: #ffda99; margin-bottom: 5px;">ПОДКРУТИТЬ ШАНСЫ</div>
+                <div style="color: #ffda99; margin-bottom: 5px;">ПОДКРУТКА ШАНСЫ</div>
                 <input type="text" id="chanceTargetUser" placeholder="Ник игрока" class="admin-input" style="width: 60%; margin-bottom: 10px;">
                 
                 <div>
@@ -145,11 +198,212 @@
     let balance = 0;
     let currentBet = 50;
     let currentWinChance = 15;
+    let lastBonusAt = 0;
     const SYMBOLS = ['🍒', '🍋', '💎', '7️⃣'];
     const PAYOUTS = { '🍒🍒🍒': 2, '🍋🍋🍋': 3, '💎💎💎': 5, '7️⃣7️⃣7️⃣': 25 };
+    const DAILY_BONUS = 500;
+    const DAY_MS = 24 * 60 * 60 * 1000;
     let isSpinning = false;
+    let balanceAnim = null;
 
     async function apiCall(endpoint, data) {
+        const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+        });
+        return await res.json();
+    }
+
+    document.getElementById('registerBtn').onclick = async () => {
+        const name = document.getElementById('usernameInput').value.trim();
+        const pass = document.getElementById('passwordInput').value;
+        if (!name) return document.getElementById('authError').innerText = "Введите ник";
+        const data = await apiCall('/api/register', { username: name, password: pass });
+        if (data.success) {
+            currentUser = data.user.username;
+            balance = data.user.balance;
+            isAdmin = (data.user.role === 'admin');
+            currentWinChance = data.user.win_chance;
+            lastBonusAt = data.user.last_bonus || 0;
+            startGame();
+        } else {
+            document.getElementById('authError').innerText = data.error;
+        }
+    };
+
+    document.getElementById('loginBtn').onclick = async () => {
+        const name = document.getElementById('usernameInput').value.trim();
+        const pass = document.getElementById('passwordInput').value;
+        if (!name) return document.getElementById('authError').innerText = "Введите ник";
+        const data = await apiCall('/api/login', { username: name, password: pass });
+        if (data.success) {
+            currentUser = data.user.username;
+            balance = data.user.balance;
+            isAdmin = (data.user.role === 'admin');
+            currentWinChance = data.user.win_chance;
+            lastBonusAt = data.user.last_bonus || 0;
+            startGame();
+        } else {
+            document.getElementById('authError').innerText = data.error;
+        }
+    };
+
+    function startGame() {
+        document.getElementById('authScreen').style.display = 'none';
+        document.getElementById('gameScreen').style.display = 'block';
+        if (isAdmin) document.getElementById('adminPanel').style.display = 'flex';
+        updateBalanceUI();
+        updateBonusButton();
+    }
+
+    async function saveBalance() {
+        if (currentUser) await apiCall('/api/update-balance', { username: currentUser, newBalance: Math.floor(balance) });
+    }
+
+    function setBalance(value, animate) {
+        const el = document.getElementById('balance');
+        if (!animate) { el.innerText = Math.floor(value); return; }
+        const from = Math.floor(balance);
+        const to = Math.floor(value);
+        if (balanceAnim) cancelAnimationFrame(balanceAnim);
+        const start = performance.now();
+        const dur = 700;
+        const tick = (now) => {
+            const p = Math.min(1, (now - start) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.innerText = Math.floor(from + (to - from) * eased);
+            if (p < 1) balanceAnim = requestAnimationFrame(tick);
+        };
+        balanceAnim = requestAnimationFrame(tick);
+        el.classList.remove('bal-pop');
+        void el.offsetWidth;
+        el.classList.add('bal-pop');
+    }
+
+    function updateBalanceUI() {
+        setBalance(balance, false);
+        document.getElementById('spinBtn').disabled = balance < currentBet || isSpinning;
+    }
+
+    function floatText(text) {
+        const box = document.querySelector('.reels');
+        const el = document.createElement('div');
+        el.className = 'float-win';
+        el.innerText = text;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 1500);
+    }
+
+    // ===== ЕЖЕДНЕВНЫЙ БОНУС =====
+    function formatTime(ms) {
+        const s = Math.floor(ms / 1000);
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        return h > 0 ? `${h}ч ${m}м` : (m > 0 ? `${m}м ${sec}с` : `${sec}с`);
+    }
+
+    function updateBonusButton() {
+        const btn = document.getElementById('dailyBonusBtn');
+        const remaining = DAY_MS - (Date.now() - lastBonusAt);
+        if (remaining <= 0) {
+            btn.disabled = false;
+            btn.classList.add('ready');
+            btn.innerText = `🎁 Забрать бонус ${DAILY_BONUS}₽`;
+        } else {
+            btn.disabled = true;
+            btn.classList.remove('ready');
+            btn.innerText = `🎁 Бонус через ${formatTime(remaining)}`;
+        }
+    }
+    setInterval(updateBonusButton, 1000);
+
+    document.getElementById('dailyBonusBtn').onclick = async () => {
+        const res = await apiCall('/api/daily-bonus', { username: currentUser });
+        if (res.success) {
+            lastBonusAt = Date.now();
+            const oldBalance = balance;
+            balance = res.balance;
+            updateBonusButton();
+            floatText(`+${res.bonus} ₽`);
+            setBalance(balance, true);
+            const btn = document.getElementById('dailyBonusBtn');
+            btn.classList.remove('ready');
+            await saveBalance();
+        } else if (res.nextBonusIn) {
+            lastBonusAt = Date.now() - (DAY_MS - res.nextBonusIn);
+            updateBonusButton();
+            alert(res.error);
+        } else {
+            alert("Ошибка: " + res.error);
+        }
+    };
+
+    document.querySelectorAll('.bet-btn').forEach(btn => {
+        btn.onclick = () => {
+            if (isSpinning) return;
+            document.querySelectorAll('.bet-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('customBetInput').value = '';
+            currentBet = parseInt(btn.getAttribute('data-bet'));
+            updateBalanceUI();
+        };
+    });
+
+    document.getElementById('customBetInput').oninput = (e) => {
+        if (isSpinning) return;
+        const val = parseInt(e.target.value);
+        if (val > 0) {
+            document.querySelectorAll('.bet-btn').forEach(b => b.classList.remove('active'));
+            currentBet = val;
+            updateBalanceUI();
+        }
+    };
+
+    // ===== АНИМАЦИЯ БАРАБАНОВ: плавный разгон и торможение =====
+    async function animateReel(el, finalSymbol, baseDelay) {
+        el.classList.add('reel-spinning');
+        let delay = baseDelay;
+        for (let i = 0; i < 12; i++) {
+            el.innerText = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 1.18;
+        }
+        el.classList.remove('reel-spinning');
+        el.innerText = finalSymbol;
+    }
+
+    async function animateReels(results) {
+        await Promise.all([
+            animateReel(document.getElementById('reel1'), results[0], 45),
+            new Promise(r => setTimeout(r, 180)).then(() => animateReel(document.getElementById('reel2'), results[1], 45)),
+            new Promise(r => setTimeout(r, 360)).then(() => animateReel(document.getElementById('reel3'), results[2], 45)),
+        ]);
+    }
+
+    document.getElementById('spinBtn').onclick = async () => {
+        if (isSpinning || balance < currentBet) return;
+        isSpinning = true;
+        const spinBtn = document.getElementById('spinBtn');
+        spinBtn.disabled = true;
+        spinBtn.classList.add('spinning');
+        document.getElementById('winMessage').innerText = '';
+
+        // Результат решает СЕРВЕР по актуальному шансу из базы
+        const res = await apiCall('/api/spin', { username: currentUser, bet: currentBet });
+        if (!res.success) {
+            alert("Ошибка: " + res.error);
+            isSpinning = false;
+            spinBtn.disabled = false;
+            spinBtn.classList.remove('spinning');
+            updateBalanceUI();
+            return;
+        }
+
+        await animateReels(res.results);
+
+        cosync function apiCall(endpoint, data) {
         const res = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
